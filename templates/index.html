@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outreach Manager</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body data-recipients="{{ eligible_recipients }}">
+<aside class="sidebar">
+  <a class="brand" href="{{ url_for('index') }}"><span class="brand-mark">O</span><span>Outreach<span class="brand-sub">GMAIL MANAGER</span></span></a>
+  <nav>
+    <a class="nav-link active" href="#overview">◫ <span>Overview</span></a>
+    <a class="nav-link" href="#recipients">♧ <span>Recipients</span></a>
+    <a class="nav-link" href="#composer">✉ <span>Composer</span></a>
+    <a class="nav-link" href="#history">◷ <span>Campaign history</span></a>
+    <a class="nav-link" href="#settings">⚙ <span>Settings</span></a>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="privacy-note"><span class="status-dot"></span><span>Local &amp; private<br><small>Your data stays on this device.</small></span></div>
+    <div class="version">OUTREACH MANAGER <span>v1.0</span></div>
+  </div>
+</aside>
+<main class="main">
+  <header class="topbar"><div><div class="eyebrow">WORKSPACE / CAMPAIGNS</div><h1>Outreach dashboard</h1></div>
+    <div class="top-actions">
+      {% if gmail_connected %}<span class="connection connected"><i></i> Gmail connected</span>
+      {% else %}<span class="connection"><i></i> Gmail not connected</span>{% endif %}
+      <a class="avatar" href="#settings">GM</a>
+    </div>
+  </header>
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}<div class="flash-stack">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}<button aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>{% endfor %}</div>{% endif %}
+  {% endwith %}
+  <div class="environment-banner {% if live_enabled %}live{% endif %}">
+    <span class="banner-icon">{% if live_enabled %}●{% else %}◇{% endif %}</span>
+    <div><strong>{% if live_enabled %}Live sending enabled{% else %}Safe development mode{% endif %}</strong>
+      <p>{% if live_enabled %}Campaigns will send through Gmail after your one-time confirmation.{% else %}No email will be sent. Start a dry run to validate the workflow; configure <code>ENABLE_GMAIL_SENDING=1</code> for real sending.{% endif %}</p>
+    </div>
+    <span class="banner-side">{% if live_enabled %}GMAIL API{% else %}NO MESSAGES SENT{% endif %}</span>
+  </div>
+  <section id="overview">
+    <div class="section-heading"><div><h2>Campaign overview</h2><p>Live status for your most recent campaign</p></div>
+      {% if campaign %}<span class="pill {{ campaign.status }}">{{ campaign.status|replace('_',' ')|title }}</span>{% endif %}
+    </div>
+    <div class="stats-grid">
+      <article class="stat-card"><div class="stat-label">TOTAL RECIPIENTS <span class="stat-icon blue">◎</span></div><div class="stat-number">{{ total if campaign else total_recipients }}</div><div class="stat-foot">in current campaign / list</div></article>
+      <article class="stat-card"><div class="stat-label">SUCCESSFULLY SENT <span class="stat-icon green">↗</span></div><div class="stat-number">{{ counts.sent }}</div><div class="stat-foot">confirmed by Gmail API</div></article>
+      <article class="stat-card"><div class="stat-label">PENDING <span class="stat-icon amber">◷</span></div><div class="stat-number">{{ counts.pending + counts.sending }}</div><div class="stat-foot">{{ counts.sending }} currently processing</div></article>
+      <article class="stat-card"><div class="stat-label">FAILED / SKIPPED <span class="stat-icon red">!</span></div><div class="stat-number">{{ counts.failed }} <small>/ {{ counts.skipped }}</small></div><div class="stat-foot">{{ counts.uncertain }} uncertain delivery</div></article>
+    </div>
+    {% if campaign %}
+    <article class="panel progress-panel">
+      <div class="progress-top"><div><h3>{{ campaign.name }}</h3><span class="muted">Started {{ campaign.created_at }} · {{ 'Dry run' if campaign.dry_run else 'Live Gmail campaign' }}</span></div><a class="text-link" href="{{ url_for('export_campaign', campaign_id=campaign.id) }}">Export report ↓</a></div>
+      <div class="progress-track"><div class="progress-value" style="width:{{ progress }}%"></div></div>
+      <div class="progress-bottom"><span>{{ progress }}% processed</span><span>{{ counts.sent + counts.failed + counts.skipped + counts.uncertain }} of {{ total }} processed</span></div>
+      <div class="campaign-controls">
+        {% if campaign.status == 'running' %}<form method="post" action="{{ url_for('campaign_control',campaign_id=campaign.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="pause"><button class="button secondary">Pause</button></form>{% endif %}
+        {% if campaign.status == 'paused' %}<form method="post" action="{{ url_for('campaign_control',campaign_id=campaign.id) }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="resume"><button class="button secondary">Resume</button></form>{% endif %}
+        {% if campaign.status in ['running','paused'] %}<form method="post" action="{{ url_for('campaign_control',campaign_id=campaign.id) }}" onsubmit="return confirm('Stop this campaign? Successfully sent emails cannot be recalled.')"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="stop"><button class="button danger-quiet">Stop campaign</button></form>{% endif %}
+        <a class="button secondary" href="{{ url_for('campaign_detail',campaign_id=campaign.id) }}">Recipient details</a>
+      </div>
+      {% if campaign.note %}<div class="notice">{{ campaign.note }}</div>{% endif %}
+    </article>
+    {% endif %}
+  </section>
+  <div class="content-grid">
+    <section class="panel" id="recipients">
+      <div class="panel-heading"><div><h2>Recipient list</h2><p>Import, review, and manage contact addresses</p></div><span class="count-badge">{{ total_recipients }} saved</span></div>
+      <form class="upload-box" method="post" action="{{ url_for('import_recipients') }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><label class="file-drop">
+          <span class="upload-icon">↑</span><strong>Choose a recipient file</strong><small>Excel (.xlsx, .xls), CSV or TXT · Up to 12 MB</small>
+          <input type="file" name="recipient_file" accept=".xlsx,.xls,.csv,.txt" required>
+        </label><button class="button secondary full">Import recipients</button>
+      </form>
+      {% if session.import_summary %}<div class="import-summary"><b>{{ session.import_summary.valid }}</b> added <span>{{ session.import_summary.duplicates }} duplicates · {{ session.import_summary.invalid }} invalid</span></div>{% endif %}
+      <div class="recipient-toolbar"><span class="muted">{{ preview|length }} saved addresses · searchable</span><span class="toolbar-actions">
+        <a class="link-button" href="{{ url_for('export_recipients') }}">Export CSV</a>
+        <form method="post" action="{{ url_for('clear_recipients') }}" onsubmit="return confirm('Clear the saved recipient list?')"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link-button">Clear list</button></form></span>
+      </div>
+      <input id="recipient-search" class="recipient-search" type="search" placeholder="Search imported addresses">
+      <div class="table-wrap recipient-list-table"><table><thead><tr><th>EMAIL ADDRESS</th><th>SOURCE</th><th></th></tr></thead><tbody>
+      {% for row in preview %}<tr><td class="email-cell">{{ row.email }}</td><td class="muted">{{ row.source }}</td><td><form method="post" action="{{ url_for('remove_recipient') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="email" value="{{ row.email }}"><button class="icon-button" title="Remove recipient">×</button></form></td></tr>
+      {% else %}<tr><td colspan="3" class="empty">Your imported recipient addresses will appear here.</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% if total_recipients > 150 %}<p class="table-note">Showing the first 150. All {{ total_recipients }} saved addresses are considered when creating a campaign.</p>{% endif %}
+    </section>
+    <section class="panel composer" id="composer">
+      <div class="panel-heading"><div><h2>Compose campaign</h2><p>One email per recipient, addressed individually</p></div><span class="safe-label">NO CC / BCC</span></div>
+      {% if not live_enabled %}<div class="mini-warning">Development mode is active. Campaigns will be simulated only.</div>{% endif %}
+      <div class="mini-warning">Conservative sending limit: at most {{ daily_limit }} emails per rolling 24 hours, with at least {{ send_interval }} seconds between sends. This cannot guarantee inbox placement.</div>
+      <form id="campaign-form" method="post" action="{{ url_for('start_campaign') }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label class="field-label">CAMPAIGN NAME<input name="campaign_name" placeholder="e.g. Product Manager applications" maxlength="120"></label>
+        <div class="field-row"><label class="field-label">SAVED TEMPLATE
+          <select id="template-select"><option value="">Start with a blank template</option>{% for t in templates %}<option value="{{ t.id }}" data-subject="{{ t.subject|e }}" data-body="{{ t.body|e }}">{{ t.name }}</option>{% endfor %}</select>
+        </label><label class="field-label template-name">SAVE AS<input name="template_name" placeholder="Optional template name"></label></div>
+        <label class="field-label">SUBJECT<input name="subject" id="subject" placeholder="Application for [Role]" maxlength="200" required></label>
+        <label class="field-label">EMAIL BODY <span class="label-hint">Paste and send exactly as provided</span>
+          <textarea name="body" id="body" rows="9" placeholder="Paste your email template here..." required></textarea>
+        </label>
+        <div class="body-hint"><span>Plain text email · no personalization</span><span id="char-count">0 characters</span></div>
+        <div class="attachment-row"><div class="attachment-info"><span class="pdf-icon">PDF</span><span><b>{{ resume_name or 'Resume attachment' }}</b><small>{% if resume_name %}Selected PDF · attached to every email{% else %}Upload your resume for this campaign{% endif %}</small></span></div>
+          <label class="button outline upload-resume">Choose PDF<input type="file" id="resume-input" accept=".pdf"></label>
+        </div>
+        <div class="compose-actions">
+          <button class="button secondary" formaction="{{ url_for('save_template') }}" formmethod="post" formnovalidate>Save template</button>
+          <button type="button" class="button primary" id="start-button" {% if not eligible_recipients or not resume_name %}disabled{% endif %}>Start sending <span>→</span></button>
+        </div>
+      </form>
+      <form id="resume-form" method="post" action="{{ url_for('upload_resume') }}" enctype="multipart/form-data" hidden><input type="hidden" name="csrf" value="{{ csrf }}"><input type="file" name="resume" id="resume-hidden"></form>
+      <details class="preview-details"><summary>Preview email</summary><div class="email-preview"><div><b>To:</b> one recipient at a time</div><div><b>Subject:</b> <span id="preview-subject">—</span></div><hr><pre id="preview-body">Your email body will appear here.</pre><div class="preview-attach">📎 {{ resume_name or 'resume.pdf' }}</div></div></details>
+    </section>
+  </div>
+  <div class="lower-grid">
+    <section class="panel" id="history"><div class="panel-heading"><div><h2>Campaign history</h2><p>Recent campaigns on this device</p></div></div>
+      <div class="table-wrap"><table><thead><tr><th>CAMPAIGN</th><th>STATUS</th><th>CREATED</th><th></th></tr></thead><tbody>
+      {% for item in campaigns %}<tr><td><a class="email-cell" href="{{ url_for('campaign_detail',campaign_id=item.id) }}">{{ item.name }}</a></td><td><span class="pill {{ item.status }}">{{ item.status|title }}</span></td><td class="muted">{{ item.created_at }}</td><td><a class="text-link" href="{{ url_for('export_campaign',campaign_id=item.id) }}">CSV</a></td></tr>
+      {% else %}<tr><td colspan="4" class="empty">No campaigns yet.</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    <section class="panel" id="settings"><div class="panel-heading"><div><h2>Gmail &amp; opt-outs</h2><p>OAuth connection and suppression list</p></div></div>
+      <div class="setting-row"><div><b>Gmail account</b><small>Google OAuth · send and metadata scopes</small></div>
+        <form method="post" action="{{ url_for('oauth_start') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button secondary">{{ 'Reconnect Gmail' if gmail_connected else 'Connect Gmail' }}</button></form>
+      </div>
+      <div class="setting-row"><div><b>Connection test</b><small>Verifies Gmail API access without sending a message</small></div>
+        <form method="post" action="{{ url_for('oauth_test') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="button secondary" {% if not gmail_connected %}disabled{% endif %}>Test Gmail</button></form>
+      </div>
+      <div class="setting-row"><div><b>Do-not-contact list</b><small>{{ suppressions }} suppressed addresses</small></div></div>
+      <form class="suppression-form" method="post" action="{{ url_for('add_suppression') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="email" type="email" placeholder="name@example.com" required><button class="button secondary">Add opt-out</button></form>
+      <p class="small-print">This tool does not verify consent or recipient eligibility. Only contact people you are permitted to contact, honor opt-outs, and follow applicable email and Gmail policies.</p>
+    </section>
+  </div>
+  <section class="panel activity-panel">
+    <div class="panel-heading"><div><h2>Recent activity</h2><p>Latest events for the current campaign</p></div>
+      {% if campaign %}<a class="text-link" href="{{ url_for('campaign_detail',campaign_id=campaign.id) }}">View full log →</a>{% endif %}
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>TIME</th><th>RECIPIENT</th><th>EVENT</th><th>DETAIL</th></tr></thead><tbody>
+      {% for log in logs %}<tr><td class="muted">{{ log.created_at }}</td><td>{{ log.email or '—' }}</td><td>{{ log.event|replace('_',' ')|title }}</td><td class="muted">{{ log.detail or '—' }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">Campaign events will appear here.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  <footer>Gmail Outreach Manager <span>Local-first · Your credentials stay on this device</span></footer>
+</main>
+<dialog id="confirm-dialog">
+  <form method="dialog" class="dialog-close"><button aria-label="Close">×</button></form>
+  <span class="dialog-icon">✉</span><h2>Ready to start this campaign?</h2>
+  <p>Review the summary below. Starting is one confirmation; no per-email approvals are required.</p>
+  <div class="summary-list"><div><span>Recipients</span><b id="summary-count">—</b></div><div><span>Subject</span><b id="summary-subject">—</b></div><div><span>Attachment</span><b>{{ resume_name or 'Not selected' }}</b></div><div><span>Mode</span><b>{% if live_enabled %}Live Gmail sending{% else %}Dry run — no real email{% endif %}</b></div></div>
+  <div class="dialog-actions"><button class="button secondary" id="cancel-start">Review campaign</button><button class="button primary" id="confirm-start">Start sending</button></div>
+</dialog>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>

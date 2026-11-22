@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ campaign.name }} · Outreach Manager</title><link rel="stylesheet" href="{{ url_for('static',filename='styles.css') }}"></head>
+<body><main class="main detail-main"><a class="text-link" href="{{ url_for('index') }}">← Back to dashboard</a>
+<header class="topbar detail-header"><div><div class="eyebrow">CAMPAIGN / RECIPIENT REPORT</div><h1>{{ campaign.name }}</h1></div><div class="top-actions"><span class="pill {{ campaign.status }}">{{ campaign.status|title }}</span><a class="button secondary" href="{{ url_for('export_campaign',campaign_id=campaign.id) }}">Export CSV</a></div></header>
+<section class="panel"><div class="panel-heading"><div><h2>Recipient activity</h2><p>{{ recipients|length }} entries · one To address per message</p></div></div>
+<div class="table-wrap detail-table"><table><thead><tr><th>EMAIL ADDRESS</th><th>STATUS</th><th>TIMESTAMP</th><th>ATTEMPTS</th><th>DETAIL / ERROR</th></tr></thead><tbody>
+{% for item in recipients %}<tr><td class="email-cell">{{ item.email }}</td><td><span class="pill {{ item.status }}">{{ item.status|replace('_',' ')|title }}</span></td><td class="muted">{{ item.sent_at or '—' }}</td><td>{{ item.attempts }}</td><td class="muted">{{ item.detail or '—' }}</td></tr>
+{% else %}<tr><td class="empty" colspan="5">No recipients.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="panel detail-log"><div class="panel-heading"><div><h2>Activity log</h2><p>Campaign events retained locally</p></div></div>
+<div class="table-wrap"><table><thead><tr><th>TIME</th><th>RECIPIENT</th><th>EVENT</th><th>DETAIL</th></tr></thead><tbody>
+{% for log in logs %}<tr><td class="muted">{{ log.created_at }}</td><td>{{ log.email or '—' }}</td><td><span class="pill">{{ log.event|replace('_',' ')|title }}</span></td><td class="muted">{{ log.detail or '—' }}</td></tr>
+{% else %}<tr><td class="empty" colspan="4">No activity recorded.</td></tr>{% endfor %}
+</tbody></table></div></section></main></body></html>
