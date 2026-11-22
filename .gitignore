@@ -1,0 +1,21 @@
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+ .DS_Store
+*.py[cod]
+.env
+.env.*
+!.env.example
+credentials*.json
+client_secret*.json
+*oauth*.json
+token*.json
+instance/
+*.sqlite3
+*.db
+*.log
+HR_email_ids.txt
+HR_email_ids*.txt
+*.pdf
+uploads/
