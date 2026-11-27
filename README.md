@@ -77,74 +77,95 @@ No third-party email or database API is required. SQLite and all application fil
 
 These controls reduce burst volume but cannot guarantee delivery or inbox placement.
 
-## macOS Setup
+## Run the App on Your Own Computer
 
-### 1. Install and configure the environment
+You need Python 3.11 or newer installed. Run every command below from the project folder (the folder containing `app.py`).
 
-Open Terminal in the project directory:
+### macOS
 
-```bash
-cd "/Users/devanshsharma/Desktop/Codes/Web-Dev/auto email sender"
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-cp .env.example .env
-```
+1. Create the Python environment and install dependencies:
 
-### 2. Configure the environment
+   ```bash
+   python3 -m venv .venv
+   source .venv/bin/activate
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+   ```
 
-Set development mode in `.env`:
+2. Create your local configuration:
 
-```dotenv
-ENABLE_GMAIL_SENDING=0
-GOOGLE_OAUTH_CLIENT_FILE=credentials.json
-```
+   ```bash
+   cp .env.example .env
+   ```
 
-Development mode starts campaigns as dry runs. It does not call Gmail or send messages.
+3. Open `.env` and keep `ENABLE_GMAIL_SENDING=0` while testing:
 
-### 3. Run safely
+   ```dotenv
+   ENABLE_GMAIL_SENDING=0
+   PORT=5001
+   ```
+
+4. Start the app:
+
+   ```bash
+   python app.py
+   ```
+
+5. Open <http://127.0.0.1:5001> in your browser.
+
+To stop the app, press `Ctrl+C` in the Terminal.
+
+On later runs, activate the environment and start the app:
 
 ```bash
 source .venv/bin/activate
 python app.py
 ```
 
-Open <http://127.0.0.1:5001>.
+### Windows
 
-To keep the server awake on macOS:
+1. Create the Python environment and install dependencies in PowerShell:
 
-```bash
-caffeinate -i python app.py
-```
+   ```powershell
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install --upgrade pip
+   python -m pip install -r requirements.txt
+   ```
 
-`caffeinate` prevents idle system sleep. It does not restart the app after a reboot or protect against manual shutdown or sleep.
+2. Create your local configuration:
 
-## Windows Setup
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-Open PowerShell in the project directory.
+3. Open `.env` and keep `ENABLE_GMAIL_SENDING=0` while testing:
 
-```powershell
-py -3.11 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-python app.py
-```
+   ```dotenv
+   ENABLE_GMAIL_SENDING=0
+   PORT=5001
+   ```
 
-Open <http://127.0.0.1:5001>.
+4. Start the app:
 
-If PowerShell prevents environment activation, run:
+   ```powershell
+   python app.py
+   ```
+
+5. Open <http://127.0.0.1:5001> in your browser.
+
+To stop the app, press `Ctrl+C` in PowerShell.
+
+If PowerShell blocks virtual environment activation:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-Environment activation is optional. The app can also be run directly with:
+You can also run without activating the environment:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe app.py
+.\.venv\Scripts\python.exe app.py
 ```
 
 ## Google Cloud and Gmail OAuth Setup
